@@ -5,6 +5,8 @@ Compute derivatives symbolically using SymPy with detailed LaTeX derivations.
 
 import sympy as sp
 
+from core.safe_parse import safe_parse
+
 # Canonical symbol for Calculus-1 (x)
 x = sp.Symbol("x")
 
@@ -94,20 +96,11 @@ def compute_diff(expr_str: str) -> dict:
     Parse expression, compute its derivative, and return result + LaTeX steps.
     """
     try:
-        # Parse expression with support for common functions
-        # Support 'a' as a symbolic constant if not 'x'
-        local_ns = {
-            "x": x,
-            "sin": sp.sin, "cos": sp.cos, "tan": sp.tan,
-            "exp": sp.exp, "log": sp.log, "ln": sp.ln,
-            "sqrt": sp.sqrt, "pi": sp.pi, "E": sp.E, "∞": sp.oo,
-        }
-        # Replace literal symbols which are not valid Python identifiers
         expr_str = expr_str.replace("∞", "oo")
-        expr = sp.sympify(expr_str, locals=local_ns)
-    except Exception:
+        expr = safe_parse(expr_str, {"x": x})
+    except ValueError as exc:
         raise ValueError(
-            f"Could not parse expression: '{expr_str}'. "
+            f"Could not parse expression: {exc} "
             "Use Python-style math, e.g.  x**2 + 3*x + 5,  sin(x),  a**x"
         )
 
@@ -166,26 +159,20 @@ def compute_limit(expr_str: str, value_str: str) -> dict:
     """
     Parse expression and value, compute limit, and return result + steps.
     """
-    local_ns = {
-        "x": x,
-        "sin": sp.sin, "cos": sp.cos, "tan": sp.tan,
-        "exp": sp.exp, "log": sp.log, "ln": sp.ln,
-        "sqrt": sp.sqrt, "pi": sp.pi, "E": sp.E,
-        "oo": sp.oo, "inf": sp.oo, "infinity": sp.oo, "∞": sp.oo,
-    }
-
     try:
         expr_str = expr_str.replace("∞", "oo")
-        expr = sp.sympify(expr_str, locals=local_ns)
-    except Exception:
-        raise ValueError(f"Could not parse expression: '{expr_str}'.")
+        expr = safe_parse(expr_str, {"x": x})
+    except ValueError as exc:
+        raise ValueError(f"Could not parse expression: {exc}")
 
     try:
         # Handle 'oo', '-oo', 'inf' or numbers
         value_str = value_str.replace("∞", "oo")
-        target_value = sp.sympify(value_str, locals=local_ns)
-    except Exception:
-        raise ValueError(f"Could not parse approaching value: '{value_str}'.")
+        target_value = safe_parse(value_str, {})
+    except ValueError as exc:
+        raise ValueError(f"Could not parse approaching value: {exc}")
+    if target_value.free_symbols:
+        raise ValueError("The approaching value must be a number, oo or -oo.")
 
     try:
         result = sp.limit(expr, x, target_value)
