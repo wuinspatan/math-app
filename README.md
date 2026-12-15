@@ -1,268 +1,141 @@
-# MathApp
+# MathWolfram
 
-A production-ready full-stack math web application built with **Next.js + FastAPI**, deployable on **Vercel + Railway/Render**, with a **Nix Flake** development environment.
-
----
-
-## Features
-
-| Tab | What it does |
-|-----|-------------|
-| **Number Converter** | Real-time Decimal ↔ Binary ↔ Octal ↔ Hex conversion |
-| **Matrix Calculator** | NxN grid UI, Add / Subtract / Multiply |
-| **Advanced Math** | Laplace transform with step-by-step beginner explanation |
+Step-by-step calculators for **math, calculus, physics, electrical and electronics**, built with
+**Next.js 14 + Tailwind + KaTeX** and a **FastAPI + SymPy** backend. The whole app (site and API)
+deploys as **one Vercel project**.
 
 ---
 
-## Project Structure
+## Tools
+
+| Subject | Tools |
+|---------|-------|
+| **Math** | Equation solver (with steps), unit converter (12 categories), number base converter, matrix calculator |
+| **Calculus** | Derivatives, integrals (indefinite and definite), limits, Laplace transform, all with LaTeX steps |
+| **Physics** | Kinematics (SUVAT) solver, projectile motion with trajectory plot |
+| **Electrical** | Ohm's law & power, resistor color code (4/5 band), series & parallel R/C/L |
+| **Electronics** | RC charge/discharge curves, RLC resonance (f₀, Q, bandwidth, response), voltage divider |
+
+Every tool has its own page: `/<subject>/<tool>`, e.g. `/electrical/ohms-law`. The home page lists
+everything and has a search box.
+
+Symbolic tools (solver, derivatives, integrals, limits, Laplace, base converter, matrix) call the
+Python API. The engineering and physics calculators run entirely in the browser.
+
+---
+
+## Project structure
 
 ```
-mathapp/
-├── flake.nix                  ← Nix dev environment (Python + Node)
-├── scripts/
-│   ├── dev-backend.sh         ← Run FastAPI locally
-│   └── dev-frontend.sh        ← Run Next.js locally
-│
-├── backend/                   ← FastAPI Python API
-│   ├── main.py                ← App entry point, CORS config
-│   ├── requirements.txt
-│   ├── Procfile               ← For Railway / Render
-│   ├── railway.toml           ← Railway deploy config
-│   ├── render.yaml            ← Render deploy config (alternative)
-│   ├── .env.example
-│   ├── core/
-│   │   ├── converters.py      ← Base conversion logic
-│   │   ├── matrix.py          ← Matrix math (add/sub/mul)
-│   │   └── laplace.py         ← SymPy Laplace + step explanations
-│   └── routers/
-│       ├── converters.py      ← POST /convert
-│       ├── matrix.py          ← POST /matrix/{add,subtract,multiply}
-│       └── laplace.py         ← POST /laplace
-│
-└── frontend/                  ← Next.js 14 (App Router) + Tailwind
-    ├── next.config.js
-    ├── tailwind.config.ts
-    ├── vercel.json
-    ├── .env.local.example
-    └── src/
-        ├── app/
-        │   ├── layout.tsx
-        │   ├── page.tsx       ← Main page with tab navigation
-        │   └── globals.css
-        ├── components/
-        │   ├── ui/
-        │   │   ├── Button.tsx
-        │   │   ├── Card.tsx
-        │   │   └── ErrorMessage.tsx
-        │   └── features/
-        │       ├── Converter.tsx   ← Number converter UI
-        │       ├── Matrix.tsx      ← Matrix grid calculator UI
-        │       └── Laplace.tsx     ← Laplace transform + steps UI
-        └── lib/
-            └── api.ts         ← All fetch() calls to backend
+.
+├── api/index.py          ← Vercel Python function: imports the FastAPI app from backend/
+├── backend/              ← FastAPI + SymPy (also runnable locally with uvicorn)
+│   ├── main.py           ← routes are mounted under /api/py
+│   ├── core/             ← math logic (calculus, integrals, algebra, laplace, safe_parse, sandbox…)
+│   ├── routers/          ← HTTP endpoints
+│   └── tests/            ← pytest suite
+├── src/
+│   ├── app/              ← Next.js App Router: home, /[subject], /[subject]/[tool]
+│   ├── components/
+│   │   ├── tools/        ← new calculators (one file per tool)
+│   │   ├── features/     ← original calculators (converter, matrix, derivatives, limits, Laplace)
+│   │   └── ui/           ← shared UI (Card, Field, Stat, LineChart, MathSteps…)
+│   └── lib/
+│       ├── tools.ts      ← registry of subjects and tools (drives nav, home and search)
+│       ├── api.ts        ← fetch helpers for /api/py
+│       └── format.ts     ← SI-prefix parsing/formatting
+├── next.config.js        ← dev proxy: /api/py/* → localhost:8000
+├── vercel.json           ← function config for api/index.py
+├── requirements.txt      ← Python deps installed by Vercel
+└── package.json
 ```
+
+### Adding a tool
+
+1. Create `src/components/tools/MyTool.tsx` (a client component).
+2. Register it in `src/components/ToolRenderer.tsx`.
+3. Add an entry to `TOOLS` in `src/lib/tools.ts`.
+
+If it needs SymPy, add a module in `backend/core/`, a router in `backend/routers/`, mount it in
+`backend/main.py` under `/api/py/...`, and wrap the work in `run_limited` from `core/sandbox.py`.
 
 ---
 
-## Local Development (with Nix)
+## Local development
 
-### Prerequisites
-- [Nix](https://nixos.org/download) with flakes enabled
-- That's it — Nix handles Python and Node for you!
+Two terminals. With Nix, run `nix develop` first; it creates `backend/.venv` and installs Node modules.
 
-### Step 1 – Enter the dev shell
 ```bash
-cd mathapp
-nix develop
-# This auto-creates backend/.venv and installs all deps
-```
-
-### Step 2 – Start the backend (Terminal 1)
-```bash
+# Terminal 1 – API on http://localhost:8000 (docs at /api/py/docs)
 ./scripts/dev-backend.sh
-# FastAPI runs on http://localhost:8000
-# Interactive docs: http://localhost:8000/docs
-```
 
-### Step 3 – Start the frontend (Terminal 2)
-```bash
+# Terminal 2 – site on http://localhost:3000
 ./scripts/dev-frontend.sh
-# Next.js runs on http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Without Nix:
 
----
+```bash
+cd backend && python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt && uvicorn main:app --reload --port 8000
 
-## Local Development (without Nix)
+# in another terminal, from the repo root
+npm install && npm run dev
+```
 
-### Backend
+The Next.js dev server proxies `/api/py/*` to the local API, so no environment variables are needed.
+
+### Tests
+
 ```bash
 cd backend
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-
-# Create your .env file
-cp .env.example .env
-
-uvicorn main:app --reload --port 8000
+pip install -r requirements-dev.txt   # or: pip install pytest httpx
+pytest
 ```
 
-### Frontend
 ```bash
-cd frontend
-cp .env.local.example .env.local
-npm install
-npm run dev
+npm run lint && npm run build
 ```
 
 ---
 
-## Environment Variables
+## Deploy to Vercel
 
-### Backend (`backend/.env`)
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `ALLOWED_ORIGINS` | `http://localhost:3000` | Comma-separated allowed CORS origins |
-| `PORT` | `8000` | Port (set automatically by Railway/Render) |
+1. In Vercel, **Add New → Project** and import this repo.
+2. Leave **Root Directory** as the repo root (`./`). Vercel detects Next.js automatically and
+   deploys `api/index.py` as a Python function using `requirements.txt`.
+3. Click **Deploy**. No environment variables are required.
 
-### Frontend (`frontend/.env.local`)
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | URL of your FastAPI backend |
+After deploying, check:
 
----
+- `https://<your-app>.vercel.app/api/py` returns `{"status": "ok", …}`
+- `https://<your-app>.vercel.app/api/py/docs` shows the interactive API docs
+- the Integrals and Equation Solver pages return results
 
-## API Reference
+### Optional settings
 
-### `POST /convert`
-Convert a number from any base to all four representations.
-```json
-// Request
-{ "value": "FF", "from_base": "hex" }
+| Variable | Where | Default | Purpose |
+|----------|-------|---------|---------|
+| `COMPUTE_TIMEOUT_SECONDS` | Vercel / `backend/.env` | `5` | Max time for one SymPy calculation |
+| `COMPUTE_MEMORY_MB` | Vercel / `backend/.env` | `1024` | Memory cap per calculation |
+| `COMPUTE_ISOLATION` | Vercel / `backend/.env` | `process` | `inline` skips the child process |
+| `ALLOWED_ORIGINS` | `backend/.env` | `*` | CORS, only relevant if the API is hosted separately |
+| `NEXT_PUBLIC_API_URL` | Vercel | `/api/py` | Point the site at a separately hosted API |
 
-// Response
-{ "decimal": "255", "binary": "11111111", "octal": "377", "hex": "FF" }
-```
-
-### `POST /matrix/add`  |  `POST /matrix/subtract`  |  `POST /matrix/multiply`
-```json
-// Request
-{ "a": [[1,2],[3,4]], "b": [[5,6],[7,8]] }
-
-// Response
-{ "result": [[6,8],[10,12]] }
-```
-
-### `POST /laplace`
-```json
-// Request
-{ "expression": "t**2" }
-
-// Response
-{
-  "input": "t**2",
-  "result": "2/s**3",
-  "result_latex": "\\frac{2}{s^{3}}",
-  "steps": ["Step 1: We want to find...", "Step 2: The Laplace transform is defined as...", ...],
-  "transform_table": [["constant", "c", "c/s"], ...]
-}
-```
+The Python function has `maxDuration: 30` in `vercel.json`; the Hobby plan allows up to 60 s.
 
 ---
 
-## Deployment
+## API
 
-### Deploy Backend → Railway
+All endpoints are `POST` with a JSON body, under `/api/py`:
 
-1. Create a free account at [railway.app](https://railway.app)
-2. Click **"New Project"** → **"Deploy from GitHub repo"**
-3. Select your repo, set the **root directory** to `backend`
-4. Railway auto-detects Python. It uses `railway.toml` for config.
-5. Go to **Variables** tab and add:
-   ```
-   ALLOWED_ORIGINS = https://your-app.vercel.app
-   ```
-6. Copy the generated URL (e.g. `https://mathapp-api.railway.app`)
-
-> **Alternative: Render**
-> 1. Go to [render.com](https://render.com) → New → Web Service
-> 2. Connect repo, set root to `backend`
-> 3. Build command: `pip install -r requirements.txt`
-> 4. Start command: `uvicorn main:app --host 0.0.0.0 --port $PORT`
-> 5. Add env var `ALLOWED_ORIGINS` in the dashboard
-
----
-
-### Deploy Frontend → Vercel
-
-1. Create a free account at [vercel.com](https://vercel.com)
-2. Click **"Add New Project"** → import your GitHub repo
-3. Set **Root Directory** to `frontend`
-4. Under **Environment Variables**, add:
-   ```
-   NEXT_PUBLIC_API_URL = https://mathapp-api.railway.app
-   ```
-   (use the Railway URL from the previous step)
-5. Click **Deploy**
-
----
-
-### After Deployment – Update CORS
-
-Go back to Railway/Render and update `ALLOWED_ORIGINS` to match your real Vercel URL:
-```
-ALLOWED_ORIGINS = https://mathapp.vercel.app
-```
-
----
-
-## Production Testing Guide
-
-### 1. Test the backend directly
-```bash
-# Health check
-curl https://your-api.railway.app/
-
-# Convert
-curl -X POST https://your-api.railway.app/convert \
-  -H "Content-Type: application/json" \
-  -d '{"value":"255","from_base":"decimal"}'
-
-# Matrix multiply
-curl -X POST https://your-api.railway.app/matrix/multiply \
-  -H "Content-Type: application/json" \
-  -d '{"a":[[1,2],[3,4]],"b":[[5,6],[7,8]]}'
-
-# Laplace
-curl -X POST https://your-api.railway.app/laplace \
-  -H "Content-Type: application/json" \
-  -d '{"expression":"t**2"}'
-```
-
-### 2. Check the interactive API docs
-Visit `https://your-api.railway.app/docs` — FastAPI auto-generates a Swagger UI where you can test every endpoint interactively.
-
-### 3. Test the frontend
-- Open your Vercel URL
-- Try converting `255` from decimal → check all four outputs
-- Build a 2×2 matrix and test add / multiply
-- Enter `sin(2*t)` in Laplace and read the step-by-step
-
-### 4. Check CORS is working
-Open browser DevTools → Network tab → confirm no CORS errors when the frontend calls the backend.
-
----
-
-## Tech Stack Summary
-
-| Layer | Tech | Why |
-|-------|------|-----|
-| Frontend | Next.js 14 (App Router) | React framework, easy Vercel deploy |
-| Styling | TailwindCSS | Utility-first, dark mode, responsive |
-| Backend | FastAPI + Python | Fast, async, auto docs, type-safe |
-| Math | SymPy | Symbolic computation for Laplace |
-| Dev env | Nix Flake | Reproducible, no version conflicts |
-| Frontend deploy | Vercel | Zero-config Next.js hosting |
-| Backend deploy | Railway / Render | Simple Python hosting with env vars |
+| Endpoint | Body |
+|----------|------|
+| `/convert` | `{ "value": "FF", "from_base": "hex" }` |
+| `/matrix/{add,subtract,multiply}` | `{ "a": [[1,2],[3,4]], "b": [[5,6],[7,8]] }` |
+| `/calculus/diff` | `{ "expression": "x^2 sin(x)" }` |
+| `/calculus/limit` | `{ "expression": "sin(x)/x", "value": "0" }` |
+| `/integral` | `{ "expression": "x e^x", "lower": "0", "upper": "1" }` (limits optional) |
+| `/solve` | `{ "equation": "x^2 - 5x + 6 = 0" }` |
+| `/laplace` | `{ "expression": "sin(2*t)" }` |

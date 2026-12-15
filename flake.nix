@@ -44,10 +44,9 @@
             fi
           fi
 
-          FRONTEND="$ROOT/frontend"
-          if [ -d "$FRONTEND" ] && [ ! -d "$FRONTEND/node_modules" ]; then
+          if [ -f "$ROOT/package.json" ] && [ ! -d "$ROOT/node_modules" ]; then
             printf '  Installing Node modules...\n'
-            (cd "$FRONTEND" && npm install --silent)
+            (cd "$ROOT" && npm install --silent)
             printf '  Frontend deps installed.\n'
           fi
 

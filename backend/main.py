@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 import os
 
-from routers import converters, matrix, laplace, calculus
+from routers import converters, matrix, laplace, calculus, integrals, algebra
 
 load_dotenv()
 
@@ -16,7 +16,10 @@ load_dotenv()
 app = FastAPI(
     title="MathApp API",
     description="Number Converter, Matrix Calculator, and Laplace Transform engine",
-    version="1.0.0",
+    version="2.0.0",
+    # Served under /api/py so the same paths work locally and on Vercel.
+    docs_url="/api/py/docs",
+    openapi_url="/api/py/openapi.json",
 )
 
 # ── CORS ───────────────────────────────────────────────────────────────────────
@@ -38,13 +41,15 @@ app.add_middleware(
 )
 
 # ── Routers ────────────────────────────────────────────────────────────────────
-app.include_router(converters.router, prefix="/convert", tags=["Converter"])
-app.include_router(matrix.router, prefix="/matrix", tags=["Matrix"])
-app.include_router(laplace.router, prefix="/laplace", tags=["Laplace"])
-app.include_router(calculus.router, prefix="/calculus", tags=["Calculus"])
+app.include_router(converters.router, prefix="/api/py/convert", tags=["Converter"])
+app.include_router(matrix.router, prefix="/api/py/matrix", tags=["Matrix"])
+app.include_router(laplace.router, prefix="/api/py/laplace", tags=["Laplace"])
+app.include_router(calculus.router, prefix="/api/py/calculus", tags=["Calculus"])
+app.include_router(integrals.router, prefix="/api/py/integral", tags=["Calculus"])
+app.include_router(algebra.router, prefix="/api/py/solve", tags=["Algebra"])
 
 
 # ── Health check ───────────────────────────────────────────────────────────────
-@app.get("/", tags=["Health"])
+@app.get("/api/py", tags=["Health"])
 def root():
     return {"status": "ok", "message": "MathApp API is running"}

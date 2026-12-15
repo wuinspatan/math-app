@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../backend"
 source .venv/bin/activate
 
 echo "   Starting FastAPI on http://localhost:8000"
-echo "   Docs available at http://localhost:8000/docs"
+echo "   Docs available at http://localhost:8000/api/py/docs"
 echo ""
 
 uvicorn main:app --reload --host 0.0.0.0 --port 8000
