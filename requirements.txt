@@ -1,0 +1,6 @@
+# Python dependencies for the Vercel serverless function (api/index.py).
+# Keep in sync with backend/requirements.txt (minus local-only tools like uvicorn).
+fastapi==0.111.0
+sympy==1.12
+pydantic==2.7.1
+python-dotenv==1.0.1

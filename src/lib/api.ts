@@ -1,10 +1,11 @@
 /**
  * lib/api.ts
  * Central API client. All fetch calls go through here.
- * The base URL is read from the environment variable set in .env.local
+ * The backend runs in the same Vercel deploy under /api/py (see next.config.js).
+ * Set NEXT_PUBLIC_API_URL only to point at a separately hosted backend.
  */
 
-const envBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const envBase = process.env.NEXT_PUBLIC_API_URL || "/api/py";
 const BASE = envBase.endsWith("/") ? envBase.slice(0, -1) : envBase;
 
 // ─── Generic helper ────────────────────────────────────────────────────────────
@@ -76,4 +77,33 @@ export function differentiate(expression: string) {
 
 export function calculateLimit(expression: string, value: string) {
   return post<CalculusResult>("/calculus/limit", { expression, value });
+}
+
+// ─── Integrals ─────────────────────────────────────────────────────────────────
+export type IntegralResult = {
+  input:        string;
+  input_latex:  string;
+  definite:     boolean;
+  result:       string;
+  result_latex: string;
+  numeric:      string | null;
+  steps:        string[];
+};
+
+export function integrate(expression: string, lower?: string, upper?: string) {
+  return post<IntegralResult>("/integral", { expression, lower: lower || null, upper: upper || null });
+}
+
+// ─── Equation solver ───────────────────────────────────────────────────────────
+export type SolveResult = {
+  input:           string;
+  equation_latex:  string;
+  solutions:       string[];
+  solutions_latex: string[];
+  numeric:         (string | null)[];
+  steps:           string[];
+};
+
+export function solveEquation(equation: string) {
+  return post<SolveResult>("/solve", { equation });
 }
