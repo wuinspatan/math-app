@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from core.laplace import compute
+from core.sandbox import ComputeFailed, ComputeTimeout, run_limited
 
 router = APIRouter()
 
@@ -22,6 +23,6 @@ def laplace_transform(req: LaplaceRequest):
     Returns the result and step-by-step explanation.
     """
     try:
-        return compute(req.expression.strip())
-    except ValueError as exc:
+        return run_limited(compute, req.expression.strip())
+    except (ValueError, ComputeTimeout, ComputeFailed) as exc:
         raise HTTPException(status_code=422, detail=str(exc))

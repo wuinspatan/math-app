@@ -19,3 +19,4 @@ result
 .vscode/
 .idea/
 *.swp
+.pytest_cache/

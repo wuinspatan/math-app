@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from core.calculus import compute_diff, compute_limit
+from core.sandbox import ComputeFailed, ComputeTimeout, run_limited
 
 router = APIRouter()
 
@@ -27,8 +28,8 @@ def differentiate(req: DiffRequest):
     Returns the result and step-by-step explanation.
     """
     try:
-        return compute_diff(req.expression.strip())
-    except ValueError as exc:
+        return run_limited(compute_diff, req.expression.strip())
+    except (ValueError, ComputeTimeout, ComputeFailed) as exc:
         raise HTTPException(status_code=422, detail=str(exc))
 
 
@@ -38,6 +39,6 @@ def calculate_limit(req: LimitRequest):
     Compute the limit of f(x) as x approaches some value.
     """
     try:
-        return compute_limit(req.expression.strip(), req.value.strip())
-    except ValueError as exc:
+        return run_limited(compute_limit, req.expression.strip(), req.value.strip())
+    except (ValueError, ComputeTimeout, ComputeFailed) as exc:
         raise HTTPException(status_code=422, detail=str(exc))
