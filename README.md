@@ -22,6 +22,11 @@ everything and has a search box.
 Symbolic tools (solver, derivatives, integrals, limits, Laplace, base converter, matrix) call the
 Python API. The engineering and physics calculators run entirely in the browser.
 
+The derivative steps name the rule used at each stage (sum, constant multiple, power, chain,
+**product** and **quotient**) and show u, v, u′ and v′ before simplifying. The limit steps try
+direct substitution first; for 0/0 or ∞/∞ fractions they apply **L'Hôpital's Rule**, repeating it
+up to 5 times.
+
 ---
 
 ## Project structure

@@ -18,6 +18,7 @@ const EXAMPLES = [
   { label: "e^(2x)",     expr: "exp(2*x)",     hint: "Exponential" },
   { label: "ln(x)",      expr: "log(x)",       hint: "Natural log" },
   { label: "x·sin(x)",   expr: "x*sin(x)",     hint: "Product rule" },
+  { label: "sin(x)/x",   expr: "sin(x)/x",     hint: "Quotient rule" },
 ];
 
 // ── Step display (LaTeX) ───────────────────────────────────────────────────────

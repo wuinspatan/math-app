@@ -10,6 +10,60 @@ from core.safe_parse import safe_parse
 # Canonical symbol for Calculus-1 (x)
 x = sp.Symbol("x")
 
+def _ensure_parens(e: sp.Expr, allow_pow: bool = True) -> str:
+    """LaTeX for e, wrapped in parentheses unless it is a single atom."""
+    tex = sp.latex(e)
+    if not allow_pow and (e.is_Pow or e.func == sp.exp):
+        return rf"\left({tex}\right)"
+    if e.is_Atom or e.is_Function or (e.is_Pow and e.exp.is_positive):
+        return tex
+    return rf"\left({tex}\right)"
+
+
+def _product_rule_steps(funcs: sp.Expr) -> list[str]:
+    """Product Rule walkthrough: split into u (first factor) and v (the rest)."""
+    factors = [f for f in funcs.args if f.has(x)]
+    const = sp.Mul(*[f for f in funcs.args if not f.has(x)])
+    u = factors[0]
+    v = sp.Mul(*factors[1:]) * const
+    du, dv = sp.diff(u, x), sp.diff(v, x)
+    raw = du * v + u * dv
+    steps = [
+        r"\text{Applying the Product Rule: } \frac{d}{dx}[u \cdot v] = u' \cdot v + u \cdot v'",
+        rf"\text{{Let }} u = {sp.latex(u)} \quad \text{{and}} \quad v = {sp.latex(v)}",
+        rf"u' = {sp.latex(du)} \quad \text{{and}} \quad v' = {sp.latex(dv)}",
+        rf"u' v + u v' = {_ensure_parens(du)} \cdot {_ensure_parens(v)} + {_ensure_parens(u)} \cdot {_ensure_parens(dv)}",
+    ]
+    if len(factors) > 2:
+        steps.insert(
+            3,
+            r"\text{(}v \text{ is itself a product, so } v' \text{ uses the Product Rule again.)}",
+        )
+    steps.append(rf"= {sp.latex(raw)}")
+    simplified = sp.factor(raw)
+    if simplified != raw and len(str(simplified)) < len(str(raw)):
+        steps.append(rf"\text{{Simplifying: }} = {sp.latex(simplified)}")
+    return steps
+
+
+def _quotient_rule_steps(u: sp.Expr, v: sp.Expr) -> list[str]:
+    """Quotient Rule walkthrough for u / v."""
+    du, dv = sp.diff(u, x), sp.diff(v, x)
+    numer = sp.expand(du * v - u * dv)
+    steps = [
+        r"\text{Applying the Quotient Rule: } \frac{d}{dx}\left[\frac{u}{v}\right] = \frac{u' \cdot v - u \cdot v'}{v^{2}}",
+        rf"\text{{Let }} u = {sp.latex(u)} \quad \text{{and}} \quad v = {sp.latex(v)}",
+        rf"u' = {sp.latex(du)} \quad \text{{and}} \quad v' = {sp.latex(dv)}",
+        rf"\frac{{u' v - u v'}}{{v^{{2}}}} = \frac{{{_ensure_parens(du)} \cdot {_ensure_parens(v)} - {_ensure_parens(u)} \cdot {_ensure_parens(dv)}}}{{{_ensure_parens(v, allow_pow=False)}^{{2}}}}",
+        rf"= \frac{{{sp.latex(numer)}}}{{{sp.latex(v**2)}}}",
+    ]
+    quotient = numer / v**2
+    simplified = sp.factor(sp.cancel(quotient))
+    if simplified != quotient and len(str(simplified)) < len(str(quotient)):
+        steps.append(rf"\text{{Simplifying: }} = {sp.latex(simplified)}")
+    return steps
+
+
 def _build_steps(expr_str: str, expr: sp.Expr, result: sp.Expr) -> list[str]:
     """Produce a formal mathematical derivation with LaTeX formatting."""
     steps: list[str] = []
@@ -49,17 +103,22 @@ def _build_steps(expr_str: str, expr: sp.Expr, result: sp.Expr) -> list[str]:
         consts, funcs = expr.as_coeff_Mul()
         if consts != 1:
             steps.append(
-                rf"\text{{Constant Multiple Rule: }} \frac{{d}}{{dx}}[{sp.latex(consts)} \cdot u] = {sp.latex(consts)} \cdot \frac{{du}}{{dx}}"
+                rf"\text{{Constant Multiple Rule: }} \frac{{d}}{{dx}}[c \cdot u] = c \cdot \frac{{du}}{{dx}}"
             )
             steps.append(
-                rf"\frac{{d}}{{dx}}({sp.latex(expr)}) = {sp.latex(consts)} \cdot \frac{{d}}{{dx}}({sp.latex(funcs)})"
+                rf"\frac{{d}}{{dx}}({sp.latex(expr)}) = {sp.latex(consts)} \cdot \frac{{d}}{{dx}}\left({sp.latex(funcs)}\right)"
             )
-        else:
-            # Simple Product Rule hint
+        numer, denom = funcs.as_numer_denom()
+        if denom.has(x) and numer.has(x):
+            steps.extend(_quotient_rule_steps(numer, denom))
+        elif funcs.is_Mul and sum(1 for f in funcs.args if f.has(x)) >= 2:
+            steps.extend(_product_rule_steps(funcs))
+        if consts != 1:
+            inner = sp.diff(funcs, x)
             steps.append(
-                r"\text{Applying the Product Rule: } (uv)' = u'v + uv'"
+                rf"\text{{Multiplying back by }} {sp.latex(consts)}: \quad {sp.latex(consts)} \cdot {_ensure_parens(inner)} = {sp.latex(sp.expand(consts * inner))}"
             )
-    
+
     elif expr.is_Pow:
         base, exp = expr.as_base_exp()
         if base == x and exp.is_number:
@@ -118,6 +177,75 @@ def compute_diff(expr_str: str) -> dict:
         "steps":        _build_steps(expr_str, expr, result),
     }
 
+_MAX_LHOPITAL = 5
+
+
+def _indeterminate_kind(num_lim: sp.Expr, den_lim: sp.Expr) -> str | None:
+    """Return '0/0' or 'inf/inf' when the quotient is an indeterminate form."""
+    if num_lim == 0 and den_lim == 0:
+        return "0/0"
+    infinities = (sp.oo, -sp.oo, sp.zoo)
+    if num_lim in infinities and den_lim in infinities:
+        return "inf/inf"
+    return None
+
+
+def _lhopital_steps(expr: sp.Expr, value: sp.Expr) -> list[str]:
+    """
+    If expr is a quotient f/g giving 0/0 or ∞/∞ at `value`, walk through
+    L'Hôpital's Rule (repeating it if the form stays indeterminate).
+    Returns [] when the rule does not apply.
+    """
+    num, den = expr.as_numer_denom()
+    if not den.has(x):
+        return []
+    v = sp.latex(value)
+    lim = rf"\lim_{{x \to {v}}}"
+    steps: list[str] = []
+    try:
+        for i in range(_MAX_LHOPITAL + 1):
+            num_lim, den_lim = sp.limit(num, x, value), sp.limit(den, x, value)
+            kind = _indeterminate_kind(num_lim, den_lim)
+            if kind is None:
+                if i == 0:
+                    return []
+                shown = sp.latex(num) if den == 1 else rf"\frac{{{sp.latex(num)}}}{{{sp.latex(den)}}}"
+                steps.append(
+                    rf"\text{{The form is no longer indeterminate: numerator}} \to {sp.latex(num_lim)}, "
+                    rf"\text{{ denominator}} \to {sp.latex(den_lim)}"
+                )
+                steps.append(rf"{lim} {shown} = {sp.latex(sp.limit(num / den, x, value))}")
+                return steps
+            if i == _MAX_LHOPITAL:
+                return []  # give up rather than show an endless chain
+            form = r"\frac{0}{0}" if kind == "0/0" else r"\frac{\infty}{\infty}"
+            if i == 0:
+                steps.append(
+                    rf"\text{{Write }} f(x) = \frac{{g(x)}}{{h(x)}} \text{{ with }} g(x) = {sp.latex(num)}, \; h(x) = {sp.latex(den)}"
+                )
+                steps.append(
+                    rf"{lim} g(x) = {sp.latex(num_lim)}, \quad {lim} h(x) = {sp.latex(den_lim)} "
+                    rf"\;\Rightarrow\; \text{{indeterminate form }} {form}"
+                )
+                steps.append(
+                    r"\text{Applying L'H\^{o}pital's Rule: } \lim \frac{g(x)}{h(x)} = \lim \frac{g'(x)}{h'(x)}"
+                )
+            else:
+                steps.append(
+                    rf"\text{{Still the indeterminate form }} {form} \text{{, so apply L'H\^{{o}}pital's Rule again.}}"
+                )
+            dnum, dden = sp.diff(num, x), sp.diff(den, x)
+            primes = "'" * (i + 1) if i < 3 else rf"^{{({i + 1})}}"
+            steps.append(
+                rf"g{primes}(x) = {sp.latex(dnum)}, \quad h{primes}(x) = {sp.latex(dden)}"
+            )
+            steps.append(rf"{lim} \frac{{{sp.latex(dnum)}}}{{{sp.latex(dden)}}}")
+            num, den = sp.fraction(sp.cancel(dnum / dden)) if (dnum / dden).is_rational_function(x) else (dnum, dden)
+    except Exception:
+        return []
+    return []
+
+
 def _build_limit_steps(expr_str: str, expr: sp.Expr, value: sp.Expr, result: sp.Expr) -> list[str]:
     """Produce a formal mathematical explanation for the limit process."""
     steps: list[str] = []
@@ -144,9 +272,13 @@ def _build_limit_steps(expr_str: str, expr: sp.Expr, value: sp.Expr, result: sp.
         except Exception:
             pass
 
-    steps.append(
-        r"\text{Analyzing the behavior of the function as } x \text{ approaches } " + sp.latex(value) + r"\text{...}"
-    )
+    lhopital = _lhopital_steps(expr, value)
+    if lhopital:
+        steps.extend(lhopital)
+    else:
+        steps.append(
+            r"\text{Analyzing the behavior of the function as } x \text{ approaches } " + sp.latex(value) + r"\text{...}"
+        )
 
     # Final result
     steps.append(
