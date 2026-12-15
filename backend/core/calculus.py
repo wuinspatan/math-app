@@ -246,50 +246,100 @@ def _lhopital_steps(expr: sp.Expr, value: sp.Expr) -> list[str]:
     return []
 
 
-def _build_limit_steps(expr_str: str, expr: sp.Expr, value: sp.Expr, result: sp.Expr) -> list[str]:
-    """Produce a formal mathematical explanation for the limit process."""
+DNE_TEXT = "does not exist"
+DNE_LATEX = r"\text{does not exist}"
+
+
+def _limit_exists(value: sp.Expr) -> bool:
+    """A computed limit 'exists' (possibly as ±oo) unless it is undefined or oscillates."""
+    return not (value is sp.nan or value is sp.zoo or isinstance(value, sp.AccumBounds))
+
+
+def _build_limit_steps(
+    expr: sp.Expr,
+    value: sp.Expr,
+    result: sp.Expr | None,
+    left: sp.Expr | None = None,
+    right: sp.Expr | None = None,
+) -> list[str]:
+    """Produce a formal mathematical explanation for the limit process.
+
+    ``result`` is None when the limit does not exist.
+    ``left``/``right`` are the one-sided limits (only for finite targets).
+    """
     steps: list[str] = []
+    v = sp.latex(value)
+    f = sp.latex(expr)
 
     steps.append(
-        rf"\text{{Goal: Evaluate the limit: }} \lim_{{x \to {sp.latex(value)}}} {sp.latex(expr)}"
+        rf"\text{{Goal: Evaluate the limit: }} \lim_{{x \to {v}}} {f}"
     )
 
     if value.is_finite:
         try:
             # Check if direct substitution works
             sub_val = expr.subs(x, value)
-            if sub_val.is_finite:
+            if sub_val.is_finite and result is not None and sub_val == result:
                 steps.append(
-                    rf"\text{{Step 1: Direct substitution. Replacing }} x \text{{ with }} {sp.latex(value)}."
+                    rf"\text{{Step 1: Direct substitution. Replacing }} x \text{{ with }} {v}."
                 )
                 steps.append(
-                    rf"\lim_{{x \to {sp.latex(value)}}} {sp.latex(expr)} = {sp.latex(sub_val)}"
+                    rf"\lim_{{x \to {v}}} {f} = {sp.latex(sub_val)}"
                 )
             else:
                 steps.append(
-                    r"\text{Note: Direct substitution results in an indeterminate form or undefined value.}"
+                    r"\text{Note: Direct substitution does not give the limit (indeterminate, undefined, or discontinuous).}"
                 )
         except Exception:
             pass
 
-    lhopital = _lhopital_steps(expr, value)
-    if lhopital:
-        steps.extend(lhopital)
-    else:
+    # L'Hopital's Rule walk-through, only when the two-sided limit exists
+    # (its own sub-limits are one-sided and would mislead otherwise).
+    lhopital = _lhopital_steps(expr, value) if result is not None else []
+    steps.extend(lhopital)
+
+    if left is not None and right is not None:
         steps.append(
-            r"\text{Analyzing the behavior of the function as } x \text{ approaches } " + sp.latex(value) + r"\text{...}"
+            r"\text{A two-sided limit exists only if both one-sided limits exist and are equal.}"
         )
+        steps.append(rf"\text{{Left-hand limit: }} \lim_{{x \to {v}^-}} {f} = {sp.latex(left)}")
+        steps.append(rf"\text{{Right-hand limit: }} \lim_{{x \to {v}^+}} {f} = {sp.latex(right)}")
+        if result is None:
+            if left != right:
+                steps.append(
+                    r"\text{The one-sided limits differ, so the two-sided limit does not exist.}"
+                )
+            else:
+                steps.append(
+                    r"\text{The function does not approach a single value (it oscillates or is undefined).}"
+                )
+        else:
+            steps.append(r"\text{Both one-sided limits agree.}")
+    else:
+        if not lhopital:
+            steps.append(
+                r"\text{Analyzing the behavior of the function as } x \text{ approaches } " + v + r"\text{...}"
+            )
+        if result is None:
+            steps.append(
+                r"\text{The function does not approach a single value (it oscillates or is undefined).}"
+            )
 
     # Final result
-    steps.append(
-        rf"\therefore \lim_{{x \to {sp.latex(value)}}} {sp.latex(expr)} = {sp.latex(result)}"
-    )
-    
+    if result is None:
+        steps.append(rf"\therefore \lim_{{x \to {v}}} {f} \text{{ does not exist.}}")
+    else:
+        steps.append(rf"\therefore \lim_{{x \to {v}}} {f} = {sp.latex(result)}")
+
     return steps
+
 
 def compute_limit(expr_str: str, value_str: str) -> dict:
     """
-    Parse expression and value, compute limit, and return result + steps.
+    Parse expression and value, compute the (two-sided) limit, and return result + steps.
+
+    For a finite target both one-sided limits are computed; if they differ (or
+    either fails to exist) the limit is reported as "does not exist".
     """
     try:
         expr_str = expr_str.replace("∞", "oo")
@@ -306,17 +356,34 @@ def compute_limit(expr_str: str, value_str: str) -> dict:
     if target_value.free_symbols:
         raise ValueError("The approaching value must be a number, oo or -oo.")
 
+    left = right = None
     try:
-        result = sp.limit(expr, x, target_value)
+        if target_value.is_finite:
+            left = sp.limit(expr, x, target_value, dir="-")
+            right = sp.limit(expr, x, target_value, dir="+")
+            exists = _limit_exists(left) and _limit_exists(right) and left == right
+            result = left if exists else None
+        else:
+            # x -> ±oo can only be approached from one side.
+            raw = sp.limit(expr, x, target_value)
+            result = raw if _limit_exists(raw) else None
     except Exception as exc:
         raise ValueError(f"SymPy could not compute the limit: {exc}")
 
-    return {
+    response = {
         "input":        expr_str,
         "input_latex":  sp.latex(expr),
         "target_value": value_str,
-        "result":       str(result),
-        "result_latex": sp.latex(result),
-        "steps":        _build_limit_steps(expr_str, expr, target_value, result),
+        "exists":       result is not None,
+        "result":       DNE_TEXT if result is None else str(result),
+        "result_latex": DNE_LATEX if result is None else sp.latex(result),
+        "steps":        _build_limit_steps(expr, target_value, result, left, right),
     }
-
+    if left is not None and right is not None:
+        response.update(
+            left_limit=str(left),
+            left_limit_latex=sp.latex(left),
+            right_limit=str(right),
+            right_limit_latex=sp.latex(right),
+        )
+    return response
