@@ -1,117 +1,63 @@
-"use client";
-
-import { useState } from "react";
-import { Hash, Grid3x3, Zap, Github, Activity, ArrowRight } from "lucide-react";
-import Converter from "@/components/features/Converter";
-import MatrixCalculator from "@/components/features/Matrix";
-import Calculus from "@/components/features/Calculus";
-import Limit from "@/components/features/Limit";
-import Laplace from "@/components/features/Laplace";
-
-type Tab = "converter" | "matrix" | "calculus" | "limit" | "laplace";
-
-const TABS: { key: Tab; label: string; icon: React.ReactNode; desc: string }[] = [
-  { key: "converter", label: "Converter", icon: <Hash size={16} />, desc: "Base conversion" },
-  { key: "matrix", label: "Matrix", icon: <Grid3x3 size={16} />, desc: "Add · Sub · Mul" },
-  { key: "calculus", label: "Calculus 1", icon: <Activity size={16} />, desc: "Find dy/dx" },
-  { key: "limit", label: "Limit", icon: <ArrowRight size={16} />, desc: "x → c analysis" },
-  { key: "laplace", label: "Laplace", icon: <Zap size={16} />, desc: "Laplace + steps" },
-];
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import HomeSearch from "@/components/HomeSearch";
+import ToolCard from "@/components/ToolCard";
+import { SUBJECTS, TOOLS, toolsFor } from "@/lib/tools";
 
 export default function Home() {
-  const [tab, setTab] = useState<Tab>("converter");
-
   return (
-    <div className="min-h-screen grid-bg">
-      {/* ── Header ──────────────────────────────────────────────────────────── */}
-      <header className="border-b border-border bg-surface/60 backdrop-blur-md sticky top-0 z-50">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            {/* Logo mark */}
-            <div className="w-8 h-8 rounded-lg bg-accent/20 border border-accent/40 flex items-center
-                            justify-center text-accent font-display font-medium text-sm">
-              M
-            </div>
-            <span className="font-display text-text font-medium tracking-tight">Math Wolfram</span>
-            <span className="hidden sm:inline text-muted text-xs font-mono border border-border
-                             rounded px-1.5 py-0.5">
-              v1.0
-            </span>
-          </div>
-          <a
-            href="https://github.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-muted hover:text-text transition-colors"
-            aria-label="GitHub"
-          >
-            <Github size={18} />
-          </a>
-        </div>
-      </header>
-
-      {/* ── Hero ────────────────────────────────────────────────────────────── */}
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-10 pb-6">
-        <div className="mb-2">
-          <span className="text-xs font-display uppercase tracking-widest text-accent">
-            Let's get start!
-          </span>
-        </div>
-        <h1 className="text-4xl sm:text-5xl font-display font-medium text-text leading-tight mb-3">
-          Math<span className="text-accent">Wolfram</span>
+    <main className="max-w-6xl mx-auto px-4 sm:px-6">
+      {/* Hero */}
+      <section className="pt-14 pb-10">
+        <span className="text-xs font-display uppercase tracking-widest text-accent">
+          {TOOLS.length} interactive tools · step-by-step
+        </span>
+        <h1 className="text-4xl sm:text-6xl font-display font-medium text-text leading-tight mt-2 mb-4">
+          Math, physics &amp; electronics,<br />
+          <span className="bg-gradient-to-r from-accent via-cyan to-green bg-clip-text text-transparent">worked out for you.</span>
         </h1>
-        <p className="text-dim max-w-lg">
-          Number base converter · Matrix calculator · Laplace transforms with step-by-step learning.
-          Powered by a FastAPI backend.
+        <p className="text-dim max-w-2xl mb-8">
+          Solve equations, differentiate and integrate with full working, design circuits, decode resistors and
+          plot projectile paths, all in one place.
         </p>
-      </div>
+        <HomeSearch />
+      </section>
 
-      {/* ── Tabs ────────────────────────────────────────────────────────────── */}
-      <div className="max-w-5xl mx-auto px-4 sm:px-6">
-        <div className="flex gap-1 border-b border-border">
-          {TABS.map(t => (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`
-                flex items-center gap-2 px-4 py-3 text-sm font-display transition-all duration-150
-                border-b-2 -mb-px
-                ${tab === t.key
-                  ? "border-accent text-accent-glow"
-                  : "border-transparent text-dim hover:text-text"}
-              `}
-            >
-              {t.icon}
-              <span>{t.label}</span>
-              <span className="hidden sm:inline text-xs text-muted font-normal">
-                — {t.desc}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
+      {/* Subject tiles */}
+      <section className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-14">
+        {SUBJECTS.map(s => (
+          <Link
+            key={s.slug}
+            href={`/${s.slug}`}
+            className="group rounded-xl border border-border bg-surface p-4 transition-all hover:-translate-y-0.5"
+            style={{ backgroundImage: `radial-gradient(circle at 100% 0%, ${s.color}22, transparent 60%)` }}
+          >
+            <div className="text-3xl mb-3" style={{ color: s.color }}>{s.emoji}</div>
+            <div className="font-display text-text">{s.name}</div>
+            <div className="text-xs text-dim mt-0.5">{toolsFor(s.slug).length} tools</div>
+          </Link>
+        ))}
+      </section>
 
-      {/* ── Content ─────────────────────────────────────────────────────────── */}
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-        {tab === "converter" && <Converter />}
-        {tab === "matrix" && <MatrixCalculator />}
-        {tab === "calculus" && <Calculus />}
-        {tab === "limit" && <Limit />}
-        {tab === "laplace" && <Laplace />}
-      </main>
-
-      {/* ── Footer ──────────────────────────────────────────────────────────── */}
-      <footer className="border-t border-border mt-16 py-6">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row
-                        items-center justify-between gap-2 text-xs text-muted font-mono">
-          <span>MathApp · Next.js + FastAPI</span>
-          <span>Develop by wuinspatan</span>
-          <span>
-            Live Frontend: <span className="text-dim">Vercel</span> ·
-            Live Backend: <span className="text-dim">Railway</span>
-          </span>
-        </div>
-      </footer>
-    </div>
+      {/* Tools grouped by subject */}
+      {SUBJECTS.map(s => (
+        <section key={s.slug} className="mb-12">
+          <div className="flex items-end justify-between mb-4">
+            <div>
+              <h2 className="text-2xl font-display text-text flex items-center gap-3">
+                <span style={{ color: s.color }}>{s.emoji}</span> {s.name}
+              </h2>
+              <p className="text-sm text-dim">{s.tagline}</p>
+            </div>
+            <Link href={`/${s.slug}`} className="text-sm text-dim hover:text-text flex items-center gap-1 font-display">
+              All <ArrowRight size={14} />
+            </Link>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {toolsFor(s.slug).map(t => <ToolCard key={t.slug} tool={t} />)}
+          </div>
+        </section>
+      ))}
+    </main>
   );
 }

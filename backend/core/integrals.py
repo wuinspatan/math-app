@@ -5,7 +5,7 @@ Indefinite and definite integrals with step-by-step LaTeX explanations.
 
 import sympy as sp
 
-from core.expr_input import parse_math
+from core.user_input import parse_user_math as parse_math
 
 x = sp.Symbol("x")
 

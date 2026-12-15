@@ -32,8 +32,10 @@ export function bandsToOhms(digits: string[], multiplier: string): number {
   return d * (byName(multiplier).mult ?? 1);
 }
 
-function Picker({ label, options, value, onChange }: {
-  label: string; options: Color[]; value: string; onChange: (v: string) => void;
+const multLabel = (m: number) => (m >= 1e9 ? `${m / 1e9}G` : m >= 1e6 ? `${m / 1e6}M` : m >= 1e3 ? `${m / 1e3}k` : `${m}`);
+
+function Picker({ label, options, value, onChange, show }: {
+  label: string; options: Color[]; value: string; onChange: (v: string) => void; show: "digit" | "mult" | "tol";
 }) {
   return (
     <div>
@@ -45,12 +47,12 @@ function Picker({ label, options, value, onChange }: {
             onClick={() => onChange(c.name)}
             title={c.name}
             className={clsx(
-              "w-9 h-9 rounded-md border-2 text-[10px] font-mono transition-transform",
+              "min-w-9 h-9 px-1 rounded-md border-2 text-[10px] font-mono transition-transform",
               value === c.name ? "border-white scale-110 shadow-glow" : "border-transparent hover:scale-105"
             )}
             style={{ background: c.hex, color: c.text ?? "#000" }}
           >
-            {c.digit ?? (c.mult !== undefined && c.mult < 1 ? `×${c.mult}` : c.tol ? `${c.tol}%` : "")}
+            {show === "digit" ? c.digit : show === "mult" ? `×${multLabel(c.mult!)}` : `${c.tol}%`}
           </button>
         ))}
       </div>
@@ -122,10 +124,11 @@ export default function ResistorColor() {
             options={i === 0 ? digitOpts.filter(c => c.digit !== 0) : digitOpts}
             value={d[i]}
             onChange={v => setD(s => s.map((x, j) => (j === i ? v : x)))}
+            show="digit"
           />
         ))}
-        <Picker label={`Band ${bands - 1} · multiplier`} options={multOpts} value={mult} onChange={setMult} />
-        <Picker label={`Band ${bands} · tolerance`} options={tolOpts} value={tol} onChange={setTol} />
+        <Picker label={`Band ${bands - 1} · multiplier`} options={multOpts} value={mult} onChange={setMult} show="mult" />
+        <Picker label={`Band ${bands} · tolerance`} options={tolOpts} value={tol} onChange={setTol} show="tol" />
       </Card>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

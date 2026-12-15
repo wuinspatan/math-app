@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from core.algebra import solve_equation
+from core.sandbox import ComputeFailed, ComputeTimeout, run_limited
 
 router = APIRouter()
 
@@ -18,6 +19,6 @@ class SolveRequest(BaseModel):
 @router.post("")
 def solve(req: SolveRequest):
     try:
-        return solve_equation(req.equation)
-    except ValueError as exc:
+        return run_limited(solve_equation, req.equation)
+    except (ValueError, ComputeTimeout, ComputeFailed) as exc:
         raise HTTPException(status_code=422, detail=str(exc))

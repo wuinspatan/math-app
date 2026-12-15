@@ -5,7 +5,7 @@ Equation solver: solves f(x) = g(x) for x with explanatory steps.
 
 import sympy as sp
 
-from core.expr_input import parse_math
+from core.user_input import parse_user_math as parse_math
 
 x = sp.Symbol("x")
 

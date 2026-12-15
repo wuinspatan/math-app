@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from core.integrals import compute_integral
+from core.sandbox import ComputeFailed, ComputeTimeout, run_limited
 
 router = APIRouter()
 
@@ -20,6 +21,6 @@ class IntegralRequest(BaseModel):
 @router.post("")
 def integral(req: IntegralRequest):
     try:
-        return compute_integral(req.expression, req.lower, req.upper)
-    except ValueError as exc:
+        return run_limited(compute_integral, req.expression, req.lower, req.upper)
+    except (ValueError, ComputeTimeout, ComputeFailed) as exc:
         raise HTTPException(status_code=422, detail=str(exc))

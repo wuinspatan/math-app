@@ -25,6 +25,9 @@ const fmt = (v: number) => {
   return String(Number(v.toPrecision(3)));
 };
 
+// Round SVG coordinates so server and client render identical markup.
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
 /** Minimal dependency-free SVG line chart. */
 export default function LineChart({
   series, xLabel, yLabel, height = 260, includeZero = true, logX,
@@ -47,8 +50,8 @@ export default function LineChart({
     if (sy > sx) y1 = y0 + (H - T - B) / sx; else x1 = x0 + (W - L - R) / sy;
   }
 
-  const px = (v: number) => L + ((tx(v) - x0) / (x1 - x0)) * (W - L - R);
-  const py = (v: number) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+  const px = (v: number) => r2(L + ((tx(v) - x0) / (x1 - x0)) * (W - L - R));
+  const py = (v: number) => r2(T + (1 - (v - y0) / (y1 - y0)) * (H - T - B));
 
   const ticks = (a: number, b: number, n = 5) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
   const xt = ticks(x0, x1).map(v => (logX ? 10 ** v : v));
@@ -99,8 +102,9 @@ export default function LineChart({
       )}
       {series.some(s => s.label) && (
         <g>
+          <rect x={W - R - 160} y={T} width={156} height={series.filter(s => s.label).length * 18 + 8} rx={6} fill="#12121a" fillOpacity={0.9} stroke="#1e1e2e" />
           {series.filter(s => s.label).map((s, i) => (
-            <g key={`l${i}`} transform={`translate(${W - R - 150}, ${T + 8 + i * 18})`}>
+            <g key={`l${i}`} transform={`translate(${W - R - 150}, ${T + 13 + i * 18})`}>
               <line x1={0} x2={18} y1={0} y2={0} stroke={s.color} strokeWidth={2.5} strokeDasharray={s.dashed ? "6 5" : undefined} />
               <text x={24} y={4} fontSize="11" fill="#e2e8f0">{s.label}</text>
             </g>
