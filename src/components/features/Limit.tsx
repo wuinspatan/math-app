@@ -14,6 +14,7 @@ const EXAMPLES = [
   { label: "\\lim_{x \\to 0} \\frac{\\sin(x)}{x}", expr: "sin(x)/x", value: "0", hint: "Fundamental limit" },
   { label: "\\lim_{x \\to \\infty} \\frac{1}{x}",  expr: "1/x",      value: "oo", hint: "Infinite limit" },
   { label: "\\lim_{x \\to 2} x^2+3",               expr: "x**2+3",   value: "2",  hint: "Direct substitution" },
+  { label: "\\lim_{x \\to 0} \\frac{1-\\cos x}{x^2}", expr: "(1-cos(x))/x**2", value: "0", hint: "L'Hôpital twice" },
   { label: "\\lim_{x \\to 0} e^x",                  expr: "exp(x)",   value: "0",  hint: "Exponential limit" },
 ];
 
