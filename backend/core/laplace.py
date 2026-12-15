@@ -6,6 +6,8 @@ Returns both the result and a step-by-step LaTeX explanation list.
 
 import sympy as sp
 
+from core.safe_parse import safe_parse
+
 # Canonical symbols used throughout
 t = sp.Symbol("t", positive=True)
 s = sp.Symbol("s")
@@ -75,16 +77,10 @@ def compute(expr_str: str) -> dict:
     and return result + explanation steps.
     """
     try:
-        # Parse – allow common math functions
-        local_ns = {
-            "t": t, "s": s,
-            "sin": sp.sin, "cos": sp.cos, "exp": sp.exp,
-            "sqrt": sp.sqrt, "pi": sp.pi, "E": sp.E,
-        }
-        expr = sp.sympify(expr_str, locals=local_ns)
-    except Exception:
+        expr = safe_parse(expr_str, {"t": t, "s": s})
+    except ValueError as exc:
         raise ValueError(
-            f"Could not parse expression: '{expr_str}'. "
+            f"Could not parse expression: {exc} "
             "Use Python-style math, e.g.  t**2,  exp(-3*t),  sin(2*t)"
         )
 
