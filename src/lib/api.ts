@@ -48,6 +48,11 @@ export type CalculusResult = {
   input:         string;
   input_latex:   string;
   target_value?: string; // only for limits
+  exists?:       boolean; // only for limits; false => result is "does not exist"
+  left_limit?:        string; // one-sided limits, only for finite targets
+  left_limit_latex?:  string;
+  right_limit?:       string;
+  right_limit_latex?: string;
   result:        string;
   result_latex:  string;
   steps:         string[];
